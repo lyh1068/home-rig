@@ -1,0 +1,112 @@
+{
+  "manifest_version": "0.3",
+  "name": "home-rig",
+  "display_name": "Home Rig",
+  "version": "2.0.0",
+  "description": "Use your own Windows GPU PC from chats: ask a local model, make and edit pictures, make video clips, transcribe recordings, read stories aloud, summarise and search them, and run text batches.",
+  "long_description": "Home Rig works through the gpu command on this Mac. It can check and wake the PC, ask a local model through Ollama, make or edit a picture with ComfyUI, make short video clips with sound, transcribe recordings, read stories aloud, summarise them, index and search the user's story library, run one instruction on many texts, and free the graphics card. It cannot run other commands, copy other files or shut the PC down.",
+  "author": {
+    "name": "Made with Claude Code"
+  },
+  "icon": "icon.png",
+  "server": {
+    "type": "node",
+    "entry_point": "server/index.js",
+    "mcp_config": {
+      "command": "node",
+      "args": [
+        "${__dirname}/server/index.js"
+      ]
+    }
+  },
+  "tools": [
+    {
+      "name": "gpu_status",
+      "description": "See whether the PC is on and what it is doing"
+    },
+    {
+      "name": "gpu_wake",
+      "description": "Wake the PC"
+    },
+    {
+      "name": "ask_local_model",
+      "description": "Ask a local model on the PC a question"
+    },
+    {
+      "name": "make_image",
+      "description": "Make a picture from a description"
+    },
+    {
+      "name": "edit_image",
+      "description": "Change one of the user's pictures as described"
+    },
+    {
+      "name": "get_local_answer",
+      "description": "Get an earlier answer or picture that was not ready yet"
+    },
+    {
+      "name": "unload_local_model",
+      "description": "Free the GPU memory the local models are using"
+    },
+    {
+      "name": "long_jobs",
+      "description": "See waiting files and the progress of long jobs"
+    },
+    {
+      "name": "make_transcripts",
+      "description": "Turn recordings into text"
+    },
+    {
+      "name": "make_audiobook",
+      "description": "Read Chinese stories aloud, one or a queue, and save them as sound files"
+    },
+    {
+      "name": "summarize_stories",
+      "description": "Write spoiler-free or full summaries of stories with a local model"
+    },
+    {
+      "name": "make_video",
+      "description": "Make short video clips with sound from a description or a picture"
+    },
+    {
+      "name": "find_stories",
+      "description": "Search the story library by what happens in a story"
+    },
+    {
+      "name": "update_story_index",
+      "description": "Index new stories so they can be found"
+    },
+    {
+      "name": "start_text_batch",
+      "description": "Run one instruction on many texts with a local model"
+    },
+    {
+      "name": "read_job_result",
+      "description": "Bring one finished result into the chat"
+    },
+    {
+      "name": "stop_long_job",
+      "description": "Stop a long job and free the graphics card"
+    }
+  ],
+  "keywords": [
+    "gpu pc",
+    "local model",
+    "ollama",
+    "comfyui",
+    "edit pictures",
+    "video",
+    "transcripts",
+    "audiobooks",
+    "summaries"
+  ],
+  "compatibility": {
+    "claude_desktop": ">=0.10.0",
+    "platforms": [
+      "darwin"
+    ],
+    "runtimes": {
+      "node": ">=18.0.0"
+    }
+  }
+}

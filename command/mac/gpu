@@ -1,0 +1,106 @@
+#!/bin/bash
+# gpu - wake, use and switch off the Windows GPU PC from the Mac.
+# Works with the bash 3.2 that ships with macOS. Settings: ~/.config/gpu/config
+set -u
+DIR="${GPU_DIR:-$HOME/.config/gpu}"
+[ -f "$DIR/config" ] || { echo "gpu: $DIR/config is missing; run install.sh first" >&2; exit 2; }
+. "$DIR/config"
+KEY="${GPU_KEY:-$HOME/.ssh/gpu_claude}"
+
+SSH_OPTS=(-T -i "$KEY" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=4
+  -o HostKeyAlias=gpu-box -o "UserKnownHostsFile=$DIR/known_hosts" -o StrictHostKeyChecking=yes
+  -o ServerAliveInterval=15 -o ServerAliveCountMax=8 -o LogLevel=ERROR)
+
+usage() {
+  cat <<'EOF'
+gpu status                 is the PC on, and what is it doing
+gpu wake                   wake the PC and wait until it is ready
+gpu run 'COMMAND'          run a command in Ubuntu on the PC (starts in the home folder)
+gpu run -f script.sh       run a local script there
+gpu run -i 'COMMAND' < f   same as run, but passes standard input through
+gpu push LOCAL REMOTE      copy to the PC   (REMOTE is an Ubuntu path; D: is /mnt/d)
+gpu pull REMOTE LOCAL      copy from the PC
+gpu check-off              check whether it is safe to shut down, and get a one-time code
+gpu off CODE               shut down, after the user has said yes
+gpu off CODE anyway        shut down despite the listed blockers, if the user insists
+gpu cancel-off             cancel a shutdown during its 60-second countdown
+EOF
+}
+
+# Finds an address that answers: Tailscale first, then the home network
+HOST=""
+find_host() {
+  local h
+  for h in $GPU_HOSTS; do
+    if [ "$(ssh -n "${SSH_OPTS[@]}" "$GPU_USER@$h" ping 2>/dev/null | tr -d '\r')" = ready ]; then HOST=$h; return 0; fi
+  done
+  return 1
+}
+need_host() { find_host || { echo "gpu: the PC is off or unreachable. Try: gpu wake" >&2; exit 255; }; }
+call() { ssh -n "${SSH_OPTS[@]}" "$GPU_USER@$HOST" "$@"; }
+
+send_wake() {
+  perl -MIO::Socket::INET -e '
+    my ($mac, @to) = @ARGV; $mac =~ s/[^0-9A-Fa-f]//g; die "bad MAC address\n" unless length($mac) == 12;
+    my $packet = ("\xff" x 6) . (pack("H12", $mac) x 16); my $sent = 0;
+    for my $ip (@to) { for my $port (9, 7) {
+      my $s = IO::Socket::INET->new(Proto => "udp", PeerAddr => $ip, PeerPort => $port, Broadcast => 1) or next;
+      $sent++ if $s->send($packet);
+    } }
+    exit($sent ? 0 : 1);' "$GPU_MAC" $GPU_BROADCAST
+}
+
+encode() { base64 | tr -d '\r\n'; }
+
+case "${1:-}" in
+  status)
+    if find_host; then call status; else echo "PC: off or unreachable"; exit 255; fi ;;
+
+  wake)
+    if find_host; then echo "Already on."; exit 0; fi
+    limit=${GPU_WAKE_SECONDS:-180}; start=$(date +%s)
+    while :; do
+      send_wake || { echo "gpu: could not send the wake signal. On macOS, allow Local Network access for your terminal app in Privacy & Security." >&2; exit 1; }
+      sleep 5
+      if find_host; then echo "Awake after $(( $(date +%s) - start )) seconds."; exit 0; fi
+      if [ $(( $(date +%s) - start )) -ge "$limit" ]; then
+        echo "gpu: no answer after $limit seconds. The PC may need its power button, or Wake-on-LAN turned on in the BIOS." >&2; exit 1
+      fi
+    done ;;
+
+  run)
+    shift; pass=no; script=""
+    case "${1:-}" in
+      -i) pass=yes; shift; script="${1:-}" ;;
+      -f) [ -r "${2:-}" ] || { echo "gpu: cannot read ${2:-the script}" >&2; exit 2; }; script=$(cat "$2") ;;
+      *)  if [ $# -eq 1 ]; then script=$1; elif [ $# -gt 1 ]; then script=$(printf '%q ' "$@"); fi ;;
+    esac
+    [ -n "$script" ] || { usage >&2; exit 2; }
+    b64=$(printf '%s' "$script" | encode)
+    [ ${#b64} -le 7000 ] || { echo "gpu: that script is too long; use 'gpu push' and run it from there" >&2; exit 2; }
+    need_host
+    if [ $pass = yes ]; then ssh "${SSH_OPTS[@]}" "$GPU_USER@$HOST" run "$b64"; else call run "$b64"; fi ;;
+
+  push|pull)
+    [ $# -eq 3 ] || { usage >&2; exit 2; }
+    need_host
+    if [ "$1" = push ]; then set -- "$2" "$GPU_USER@$HOST:$3"; else set -- "$GPU_USER@$HOST:$2" "$3"; fi
+    rsync -rlt --partial --stats -e "$0 __ssh" "$1" "$2" ;;
+
+  __ssh) # used by rsync: drops everything before its remote command and keeps the host
+    shift; HOST=""
+    while [ $# -gt 0 ] && [ "$1" != rsync ]; do
+      case "$1" in -l) shift ;; -*) ;; *) HOST=${1#*@} ;; esac; shift
+    done
+    exec ssh "${SSH_OPTS[@]}" "$GPU_USER@$HOST" "$@" ;;
+
+  check-off) need_host; call check-off ;;
+
+  off)
+    case "${2:-}" in [0-9][0-9][0-9][0-9][0-9][0-9]) ;; *) echo "gpu: run 'gpu check-off' first, show the user the report, then use its code" >&2; exit 2 ;; esac
+    case "${3:-}" in ""|anyway) ;; *) usage >&2; exit 2 ;; esac
+    need_host; call off "$2" ${3:+anyway} ;;
+
+  cancel-off) need_host; call cancel-off ;;
+  *) usage; [ "${1:-help}" = help ] || exit 2 ;;
+esac

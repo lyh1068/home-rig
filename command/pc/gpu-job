@@ -1,0 +1,33 @@
+#!/bin/bash
+# gpu-job - runs one job sent from the Mac and records it while it is running,
+# so the PC's shutdown check can see it. Installed as /usr/local/bin/gpu-job.
+D="$HOME/.gpu-jobs"
+mkdir -p "$D" && chmod 700 "$D"
+
+case "${1:-}" in
+  --list)
+    for f in "$D"/*.job; do
+      [ -e "$f" ] || continue
+      pid=$(basename "$f" .job)
+      if grep -qa gpu-job "/proc/$pid/cmdline" 2>/dev/null; then
+        mins=$(( $(ps -o etimes= -p "$pid" 2>/dev/null | tr -d ' ') / 60 ))
+        printf '%s (running %s min)\n' "$(head -c 100 "$f" | tr '\n' ' ')" "$mins"
+      else
+        rm -f "$f"
+      fi
+    done
+    ;;
+  --b64|--raw)
+    script=$(printf %s "$2" | base64 -d) || { echo "gpu-job: could not read the command" >&2; exit 2; }
+    ( umask 077; printf '%s' "$script" > "$D/$$.job" )
+    cd "$HOME" || exit 2
+    trap 'rm -f "$D/$$.job"' EXIT
+    trap 'kill -TERM "$child" 2>/dev/null; exit 143' HUP INT TERM
+    # --raw is for rsync: a login shell could print text and corrupt the stream
+    if [ "$1" = --raw ]; then bash -c "$script" <&0 & else bash -lc "$script" <&0 & fi
+    child=$!
+    wait "$child"
+    exit $?
+    ;;
+  *) echo "usage: gpu-job --list | --b64 COMMAND | --raw COMMAND" >&2; exit 2 ;;
+esac

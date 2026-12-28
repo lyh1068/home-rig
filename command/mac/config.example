@@ -1,0 +1,28 @@
+# Settings for the gpu command and Home Rig. Copy this file to "config" in the same folder, fill it in, and run install.sh.
+# The installer copies it to ~/.config/gpu/config. Change it there later; new values count from the next command on.
+
+# The user name on the PC, and its addresses. The first that answers is used, so a Tailscale address can go in front.
+GPU_USER='your-windows-name'
+GPU_HOSTS='192.168.1.20'
+
+# To wake the PC: the MAC address of its network cable (ipconfig /all calls it "Physical Address"), and where to send
+# the signal: the broadcast address of your home network, usually the PC's address with 255 at the end.
+GPU_MAC='00:00:00:00:00:00'
+GPU_BROADCAST='192.168.1.255 255.255.255.255'
+
+# ---- Only for Home Rig: folders on the PC, written the Windows way. Leave out what you do not use. ----
+
+# Pictures: a portable ComfyUI, the folder that contains "python_embeded" and "ComfyUI".
+#GPU_COMFYUI='D:\ComfyUI_windows_portable'
+# Its models, if they are not in ComfyUI\models inside it.
+#GPU_MODELS='D:\AI models'
+
+# Videos: also a portable ComfyUI. It may be a newer one than for pictures.
+#GPU_VIDEO_COMFYUI='D:\ComfyUI_windows_portable'
+#GPU_VIDEO_MODELS='D:\AI models'
+
+# Where Home Rig keeps a request while it works on it. Without this line it is C:\HomeRig.
+#GPU_WORK='D:\HomeRig'
+
+# Only if Ollama is not where its own installer puts it.
+#GPU_OLLAMA='D:\Ollama\ollama.exe'

@@ -1,0 +1,8 @@
+#!/bin/bash
+# sealed JOB yes|no COMMAND - run COMMAND on the PC inside server/seal.sh. yes/no: may it use the network?
+set -eu
+[[ "$1" =~ ^[a-z][a-z0-9-]*$ ]] || { echo "bad job name" >&2; exit 2; }
+[[ "$2" =~ ^(yes|no)$ ]] || { echo "say yes or no for the network" >&2; exit 2; }
+f=$(mktemp); trap 'rm -f "$f"' EXIT
+{ printf 'JOB=%q NET=%q CMD=%q\n' "$1" "$2" "$3"; grep -v '^#' "$(dirname "$0")/../server/seal.sh"; } > "$f"
+"$HOME/.local/bin/gpu" run -f "$f"
