@@ -69,6 +69,9 @@ def a_game_ends_it():
     rc, out, log, left, alive, err = run([P], 'slow', game_after=4); assert rc == 3 and out[-1] == {'game': 'SomeGame_BE', 'over': True} and log, (rc, out, err); assert not left and not alive, (left, alive)
 def a_game_before_it_starts():
     rc, out, log, left, alive, err = run([Q], 'slow', game_after=0.1); assert rc == 3 and out[-1] == {'game': 'SomeGame_BE', 'over': True} and not log, (rc, out, err); time.sleep(1); assert not alive
+def nothing_after_the_last_answer():   # another part of the script has something to say while it is ending
+    say = "    out(stage='starting ComfyUI on the PC')\n"; late = "    while not ending: time.sleep(0.001)\n    time.sleep(0.03)\n"
+    rc, out, log, left, alive, err = run([Q], 'slow', game_after=0.1, swap=[(say, late + say)]); assert rc == 3 and [list(o) for o in out] == [['game', 'over']], (rc, out, err)
 def closing_ends_it():
     rc, out, log, left, alive, err = run([P], 'slow', act=lambda p: p.stdin.close()); assert rc == 0 and log, (rc, out, err); assert not left and not alive, (left, alive)
 def a_signal_ends_it():
@@ -91,7 +94,7 @@ def same_rule_for_games():
 
 if sys.argv[1:2] == ['--serve']: serve(*sys.argv[2:])
 else:
-    tests = [two_clips_one_server, card_is_taken, a_game_ends_it, a_game_before_it_starts, closing_ends_it, a_signal_ends_it, a_signal_at_the_worst_moment, one_failure_does_not_stop_the_rest, comfyui_dies, comfyui_does_not_start, nothing_to_do, same_rule_for_games]
+    tests = [two_clips_one_server, card_is_taken, a_game_ends_it, a_game_before_it_starts, nothing_after_the_last_answer, closing_ends_it, a_signal_ends_it, a_signal_at_the_worst_moment, one_failure_does_not_stop_the_rest, comfyui_dies, comfyui_does_not_start, nothing_to_do, same_rule_for_games]
     failed = []
     def go(t):
         try: t()

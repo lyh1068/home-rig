@@ -24,8 +24,9 @@ runpy.run_path(sys.argv[0], run_name='__main__')'''
 GAMES = r"""$ErrorActionPreference='Stop'; while ($true) { $g = @(Get-Process | Where-Object { $_.Path -and $_.Path -match 'steamapps\\common\\|\\Ubisoft Games\\|^D:\\Games\\|\\Epic Games\\(?!Launcher)|\\XboxGames\\|\\EA Games\\' -and $_.Path -notmatch 'wallpaper_engine|Steamworks Shared|SteamVR' } | Select-Object -Expand ProcessName -Unique); [Console]::Out.WriteLine('games:' + ($g -join ', ')); [Console]::Out.Flush(); Start-Sleep 5 }"""
 
 lock, ending, children, last, server = threading.RLock(), [], [], collections.deque(maxlen=30), None
-def out(**k):
-    with lock: sys.stdout.write(json.dumps(k) + '\n'); sys.stdout.flush()
+def out(**k):   # once the script is ending, only the last answer goes out
+    with lock:
+        if not ending or 'over' in k: sys.stdout.write(json.dumps(k) + '\n'); sys.stdout.flush()
 def tidy(name='request-'):   # nothing of a request stays on the PC
     for f in [*OWN.glob(f'input/{name}*'), *OWN.glob(f'output/{name}*')]: f.unlink(missing_ok=True)
 def end(code, **say):   # the only way out, from any part of this script

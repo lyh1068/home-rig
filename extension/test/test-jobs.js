@@ -47,8 +47,14 @@ function fakeOllama(n, slow, reqs, model) {
   }).listen(n, '127.0.0.1');
 }
 
-async function scene(name, slow, fn, second = '10') {
+// Scenes run side by side, but only as many as the machine can keep up with: they watch for things that last a moment.
+let places = Number(process.env.SCENES) || Math.min(12, 2 * os.availableParallelism()); const queue = [];
+const scene = async (name, ...rest) => {
   if (process.argv[2] && !name.includes(process.argv[2])) return;
+  if (places > 0) places--; else await new Promise(ok => queue.push(ok));
+  try { await play(name, ...rest); } finally { const next = queue.shift(); if (next) next(); else places++; }
+};
+async function play(name, slow, fn, second = '10') {
   const n = port++, d = `${T}/${n}`, reqs = [];
   const env = { ...process.env, PC: `${d}/pc`, CLIP: T + '/clip.mp4', GPU_IMAGE_DIR: `${d}/made`, CALLS: `${d}/calls`, SLOW: slow ? String(slow) : '', GPU_COMMAND: `${d}/gpu`, GPU_CONFIG: T + '/config', GPU_OLLAMA_PORT: String(n), GPU_JOBS_DIR: `${d}/jobs`, GPU_JOBS_STATE: `${d}/state`, GPU_JOBS_SECOND: second, GPU_LIBRARY_LIST: `${d}/library.json`, GPU_LIBRARY_TEXTS: `${d}/library`, GPU_SEARCH_DIR: `${d}/search`, GPU_SEARCH_PROGRAM: `${d}/model` };
   for (const s of ['jobs/Recordings', 'jobs/Stories', 'jobs/Texts']) fs.mkdirSync(`${d}/${s}`, { recursive: true });
