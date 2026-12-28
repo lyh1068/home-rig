@@ -143,7 +143,8 @@ Promise.all([
   }),
   scene('worker dies', 60000, async x => {
     x.rec('a.m4a'); const i = x.id(await x.call('make_transcripts')); await x.until(i, j => j.pid && j.items[0].state === 'working');
-    process.kill(x.state(i).pid, 'SIGKILL'); await wait(200); yes(await x.call('long_jobs'), /stopped unexpectedly/);   // the worker this test started
+    process.kill(x.state(i).pid, 'SIGKILL');   // the worker this test started
+    let r; for (let n = 0; n < 50 && !/stopped unexpectedly/.test(r?.t); n++) { await wait(100); r = await x.call('long_jobs'); } yes(r, /stopped unexpectedly/);
     const k = x.id(await x.call('make_transcripts')); await x.until(k, j => j.items[0].state === 'working'); yes(await x.call('stop_long_job', { job_id: k }), /Stopped/);
   }),
   scene('audiobook', 0, async x => {
@@ -382,7 +383,7 @@ Promise.all([
   }),
   scene('ComfyUI holds the card', 0, async x => {
     x.text('a.txt', 'hello'); x.pc('drawing'); const i = x.id(await x.call('start_text_batch', { name: 'h', instruction: 'summarise' }));
-    await x.until(i, j => /waiting for a picture/.test(j.note)); await wait(900); assert.equal(x.reqs.length, 0, 'nothing may load next to a picture'); assert(x.calls().filter(k => k.held).length >= 2);
+    await x.until(i, j => /waiting for a picture/.test(j.note)); await x.until(i, () => x.calls().filter(k => k.held).length >= 2); assert.equal(x.reqs.length, 0, 'nothing may load next to a picture');
     no(await x.call('unload_local_model'), /long job/); x.pc('on'); const j = await x.until(i, ended); assert.equal(j.items[0].state, 'done');
   }),
   scene('ComfyUI holds the card during a question', 0, async x => { x.pc('drawing'); no(await x.call('ask_local_model', { prompt: 'hi', system: 's' }), /did not release the GPU/); assert.equal(x.reqs.length, 0); }),

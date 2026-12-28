@@ -35,6 +35,8 @@ It was made for one home: a Mac with Apple silicon, and a PC with Windows 11, an
 
 [GitHub](.github/workflows/release.yml) then runs the tests again, builds the package and publishes it as a release. This takes a few minutes. If a test fails, or the tag and the manifest disagree, nothing is published.
 
-## Other people's work
+## Licence
+
+The code and documents here are under the [MIT licence](LICENSE). You may use, change and share them, as long as you keep the copyright and licence notice. They come without any warranty.
 
 This repository contains no models. You download them yourself, and each has its own licence. MiniMax's licence for the video model limits where and how it may be used.

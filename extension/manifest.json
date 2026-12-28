@@ -8,6 +8,7 @@
   "author": {
     "name": "Made with Claude Code"
   },
+  "license": "MIT",
   "icon": "icon.png",
   "server": {
     "type": "node",
