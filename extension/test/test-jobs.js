@@ -288,9 +288,10 @@ Promise.all([
     no(await x.call('make_audiobook', { stories: ['a.txt'] }), /already an audiobook/); fs.unlinkSync(x.d + '/jobs/Audiobooks/a.m4a'); yes(await x.call('make_audiobook', { stories: ['a.txt'] }), /Added/);
     const j = await x.until(i, ended, 25000); assert.deepEqual(j.items.map(i => `${i.name} ${i.state}`), ['a.txt done', 'b.txt done', 'a.txt done']); assert(x.has('Audiobooks/a.m4a'));
   }),
-  scene('audiobook queue: added just as it ends', 0, async x => {      // over and over, with a different delay each time: no story may be lost or read twice
-    const names = Array.from({ length: 12 }, (_, k) => `s${k}.txt`); names.forEach((n, k) => x.story(n, `这是第${k}个很短的故事，只有一句话。`)); const ids = new Set();
-    for (const [k, n] of names.entries()) { let r; for (let t = 0; t < 40; t++) { r = await x.call('make_audiobook', { stories: [n] }); if (!r.e || !/only one runs|already running/.test(r.t)) break; await wait(100); } assert(!r.e, r.t); ids.add(/queue ([0-9a-f]{8})|id ([0-9a-f]{8})/.exec(r.t).slice(1).find(Boolean)); await wait(150 + 70 * k); }
+  scene('audiobook queue: added just as it ends', 0, async x => {      // over and over, with a different delay each time: no story may be lost or read twice. A slow machine needs longer delays before a queue ends
+    const names = [], ids = new Set();
+    for (let k = 0; k < 12 || (ids.size < 2 && k < 40); k++) { let r; const n = `s${k}.txt`; names.push(n); x.story(n, `这是第${k}个很短的故事，只有一句话。`);
+      for (let t = 0; t < 40; t++) { r = await x.call('make_audiobook', { stories: [n] }); if (!r.e || !/only one runs|already running/.test(r.t)) break; await wait(100); } assert(!r.e, r.t); ids.add(/queue ([0-9a-f]{8})|id ([0-9a-f]{8})/.exec(r.t).slice(1).find(Boolean)); await wait(150 + 70 * k); }
     for (const i of ids) await x.until(i, ended); assert.deepEqual(names.filter(n => !x.has(`Audiobooks/${n.slice(0, -4)}.m4a`)), []); assert.equal(x.calls().filter(c => c.story).length, names.length); assert(ids.size > 1, `queues ${ids.size}`);
   }),
   scene('story search', 0, async x => {

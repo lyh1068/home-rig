@@ -39,7 +39,11 @@ def end(code, **say):   # the only way out, from any part of this script
         except (OSError, subprocess.TimeoutExpired): p.kill()
     try: tidy()
     finally: os._exit(code)
-for s in signal.SIGTERM, signal.SIGHUP, signal.SIGINT: signal.signal(s, lambda *_: None if ending else end(143))
+# A signal interrupts the main program anywhere, also while it holds a lock that end() needs, and then end() would wait
+# for itself. So the signal only leaves a message, and a thread of its own does the work.
+stops = queue.SimpleQueue()
+for s in signal.SIGTERM, signal.SIGHUP, signal.SIGINT: signal.signal(s, lambda *_: stops.put(1))
+def stop(): stops.get(); end(143)
 
 requests = queue.Queue()
 def read():
@@ -130,7 +134,7 @@ def draw(q):
         end(1, error='The clip took more than an hour, so it was stopped.')
     finally: tidy(name)
 
-for f in read, games: threading.Thread(target=f, daemon=True).start()
+for f in stop, read, games: threading.Thread(target=f, daemon=True).start()
 try:
     start()
     while True: draw(requests.get(timeout=IDLE))

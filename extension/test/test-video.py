@@ -29,7 +29,7 @@ def serve(own, port, how):   # plays ComfyUI on the PC: ends when its standard i
             self.send({'prompt_id': f'p{len(seen)}'})
     s = ThreadingHTTPServer(('127.0.0.1', int(port)), H); threading.Thread(target=s.serve_forever, daemon=True).start(); sys.stdin.read()
 
-def run(lines, how='', used='612', game_after=None, act=None, idle=600):
+def run(lines, how='', used='612', game_after=None, act=None, idle=600, swap=()):
     """Sends the requests the way the Mac does, then closes the connection. Gives exit code, answers, what ComfyUI was asked, files left, and whether it still runs."""
     home = pathlib.Path(tempfile.mkdtemp()); own = home / 'video'; comfy = home / 'comfy/python_embeded'; comfy.mkdir(parents=True)
     with socket.socket() as s: s.bind(('127.0.0.1', 0)); port = s.getsockname()[1]
@@ -37,7 +37,7 @@ def run(lines, how='', used='612', game_after=None, act=None, idle=600):
     tool(comfy / 'python.exe', f'exec "{sys.executable}" "{HERE}" --serve "{own}" {port} "{how}"')
     ps = tool(home / 'powershell', 'echo games:; ' + (f'sleep {game_after}; echo games:SomeGame_BE; ' if game_after else '') + 'exec sleep 60'); smi = tool(home / 'smi', 'echo ' + used)
     code = (ROOT / 'server/video.py').read_text()
-    for old, new in ("PORT, IDLE,", "_, _,"), ("OWN, WIN =", f"PORT, IDLE = {port}, {idle}\nOWN, WIN ="), ('/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe', ps), ('/usr/lib/wsl/lib/nvidia-smi', smi), ("cwd='/mnt/c'", "cwd='/'"):
+    for old, new in ("PORT, IDLE,", "_, _,"), ("OWN, WIN =", f"PORT, IDLE = {port}, {idle}\nOWN, WIN ="), ('/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe', ps), ('/usr/lib/wsl/lib/nvidia-smi', smi), ("cwd='/mnt/c'", "cwd='/'"), *swap:
         assert code.count(old) == 1, old; code = code.replace(old, new)
     p = subprocess.Popen(['bash', str(ROOT / 'server/make-video.sh')], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env={'HOME': str(home), 'WORK': str(home), 'WORK_WIN': 'D:\\Work', 'COMFY': str(home / 'comfy'), 'MODELS_WIN': 'D:\\models', 'PATH': str(pathlib.Path(sys.executable).parent) + ':/usr/bin:/bin'})
     timer = threading.Timer(40, p.kill); timer.start(); p.stdin.write(json.dumps(code) + '\n'); out = []; ask = list(lines)
@@ -73,6 +73,9 @@ def closing_ends_it():
     rc, out, log, left, alive, err = run([P], 'slow', act=lambda p: p.stdin.close()); assert rc == 0 and log, (rc, out, err); assert not left and not alive, (left, alive)
 def a_signal_ends_it():
     rc, out, log, left, alive, err = run([P], 'slow', act=lambda p: p.send_signal(signal.SIGTERM)); assert rc == 143 and log, (rc, out, err); assert not left and not alive, (left, alive)
+def a_signal_at_the_worst_moment():   # while the main program holds the lock that waiting for ComfyUI's end needs
+    ask = "        if server.poll() is not None: break\n        try:\n            with"; hold = "        if '/history' in path:\n            with server._waitpid_lock: os.kill(os.getpid(), signal.SIGTERM); time.sleep(0.5)\n"
+    began = time.time(); rc, out, log, left, alive, err = run([P], 'slow', swap=[(ask, hold + ask)]); assert rc == 143 and log and time.time() - began < 30, (rc, out, err); assert not left and not alive, (left, alive)
 def one_failure_does_not_stop_the_rest():
     rc, out, log, left, alive, err = run([{**Q, 'prompt': 'bad'}, {**Q, 'prompt': 'refuse'}, Q]); e = [o['error'] for o in out if 'error' in o]
     assert rc == 0 and len(e) == 2 and 'out of memory' in e[0] and 'wrong value' in e[1] and 'video' in out[-1], (out, err); assert not left
@@ -88,7 +91,7 @@ def same_rule_for_games():
 
 if sys.argv[1:2] == ['--serve']: serve(*sys.argv[2:])
 else:
-    tests = [two_clips_one_server, card_is_taken, a_game_ends_it, a_game_before_it_starts, closing_ends_it, a_signal_ends_it, one_failure_does_not_stop_the_rest, comfyui_dies, comfyui_does_not_start, nothing_to_do, same_rule_for_games]
+    tests = [two_clips_one_server, card_is_taken, a_game_ends_it, a_game_before_it_starts, closing_ends_it, a_signal_ends_it, a_signal_at_the_worst_moment, one_failure_does_not_stop_the_rest, comfyui_dies, comfyui_does_not_start, nothing_to_do, same_rule_for_games]
     failed = []
     def go(t):
         try: t()
